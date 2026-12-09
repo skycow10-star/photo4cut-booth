@@ -62,6 +62,14 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;background:none;paddin
 #settings{top:0;right:0;bottom:0;width:min(380px,92vw);background:#fff;border-left:1px solid var(--soft);padding:20px 22px 40px;overflow:auto;z-index:30;box-shadow:-12px 0 40px rgba(0,0,0,.08)}
 #settings h2{margin:0 0 8px;font-size:24px;font-weight:700;display:flex;justify-content:space-between;align-items:center}
 #settings .icon{width:48px;height:48px}
+.secT{margin:22px 0 2px;font-size:14px;font-weight:700;color:var(--accent);letter-spacing:.02em}
+.secT small{margin-left:6px;color:var(--mute);font-weight:500}
+.deco{display:flex;gap:14px;padding:12px 0 14px;border-bottom:1px solid var(--soft)}
+#setStrip{width:104px;height:312px;flex:none;border:1px solid var(--line);border-radius:4px;background:#fff}
+.decoR{flex:1;min-width:0;display:flex;flex-direction:column;gap:12px;justify-content:center}
+.decoR label{display:block;color:var(--mute);font-size:14px;font-weight:600;margin:0 0 8px}
+.decoR .seg button{flex:1;padding:0 8px}
+.row label b{color:var(--fg)}
 .row{padding:14px 0;border-bottom:1px solid var(--soft)}
 .row label{display:block;color:var(--mute);font-size:15px;font-weight:600;margin:0 0 10px}
 select,input[type=text]{width:100%;height:52px;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--fg);font:inherit;font-size:18px;padding:0 14px;-webkit-user-select:text;user-select:text}
@@ -181,27 +189,35 @@ html,body{background:#fff;overflow:visible;height:auto}
 
 <div id="settings">
   <h2>설정 <button class="icon" id="setClose" aria-label="닫기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></h2>
+  <div class="secT">사진 꾸미기 <small>학생 화면에는 안 보여요</small></div>
+  <div class="deco">
+    <canvas id="setStrip" width="600" height="1800"></canvas>
+    <div class="decoR">
+      <div><label>아래 문구 (최대 20자)</label>
+        <input type="text" id="txt" maxlength="20" placeholder="예) 우리 반 사진관"></div>
+      <button class="tog" data-tog="date">날짜 표시</button>
+      <div><label>로고 · 행사 패치 (투명 PNG 추천)</label>
+        <div class="seg"><button id="logoBtn">고르기</button><button id="logoDel">지우기</button></div>
+        <input type="file" id="logoFile" accept="image/*" hidden></div>
+    </div>
+  </div>
+  <div class="row"><label>기본 프레임 · <b id="frNameSet"></b></label><div class="chips" id="chipsSet"></div></div>
+  <div class="secT">장비 설정</div>
   <div class="row"><label>카메라 (캡처카드를 선택하세요)</label>
     <select id="camSel"></select></div>
   <div class="row"><label>카운트다운</label>
     <div class="seg" data-key="count"><button data-v="3">3초</button><button data-v="5">5초</button><button data-v="7">7초</button></div></div>
+  <div class="row"><label>촬영 장수 (이 중 4장을 골라요)</label>
+    <div class="seg" data-key="shots"><button data-v="6">6장</button><button data-v="8">8장</button><button data-v="10">10장</button></div></div>
   <div class="row"><label>미리보기 화면</label>
     <div class="seg" data-key="view"><button data-v="full">전체 + 촬영 영역 표시</button><button data-v="crop">촬영 영역만</button></div></div>
   <div class="row"><label>카메라 해상도 (화면이 확대돼 보이면 720p로)</label>
     <div class="seg" data-key="res"><button data-v="1080">1080p</button><button data-v="720">720p</button></div></div>
-  <div class="row"><label>촬영 장수 (이 중 4장을 골라요)</label>
-    <div class="seg" data-key="shots"><button data-v="6">6장</button><button data-v="8">8장</button><button data-v="10">10장</button></div></div>
   <div class="row"><button class="tog" data-tog="mirror">화면 좌우반전 (거울처럼)</button></div>
   <div class="row"><button class="tog" data-tog="curtain">시작 화면 쓰기</button></div>
   <div class="row"><button class="tog" data-tog="qr">QR로 휴대폰에 받기 (인터넷 필요)</button></div>
   <div class="row"><button class="tog" data-tog="sound">카운트다운 소리</button></div>
-  <div class="row"><label>프레임</label><div class="chips" id="chipsSet"></div></div>
-  <div class="row"><label>아래 문구 (최대 20자)</label>
-    <input type="text" id="txt" maxlength="20" placeholder="예) 우리 반 사진관"></div>
-  <div class="row"><button class="tog" data-tog="date">날짜 표시</button></div>
-  <div class="row"><label>로고 (선택)</label>
-    <div class="seg"><button id="logoBtn">로고 고르기</button><button id="logoDel">지우기</button></div>
-    <input type="file" id="logoFile" accept="image/*" hidden></div>
+  <div class="secT">인쇄</div>
   <div class="row"><label>인쇄 용지</label>
     <div class="seg" data-key="paper"><button data-v="4x6">4x6 사진용지 (엡손)</button><button data-v="a4">A4 (레이저)</button></div></div>
   <div class="row" style="border:0"><label id="copiesLabel">4x6 용지 한 장에</label>
@@ -368,6 +384,7 @@ function drawStrip(c,ox,placeholder,imgs){
 }
 function renderStrip(){
   var c=$('#strip').getContext('2d');drawStrip(c,0,true);
+  var ss=$('#setStrip');if(ss)drawStrip(ss.getContext('2d'),0,true);
   document.querySelectorAll('#thumbs canvas').forEach(function(cv,i){
     var x=cv.getContext('2d');x.clearRect(0,0,260,180);
     if(shots[i])x.drawImage(shots[i],0,0,260,180);
@@ -630,6 +647,7 @@ function syncUI(){
     b.onclick=function(){S.filter=f[0];save();syncUI();renderStrip();if(mode==='result')renderSheet();};fr.appendChild(b);});
   $('#btnQr').hidden=!S.qr||!QR_API;
   $('#frName').textContent=(THEMES[S.theme]||THEMES.white).n;
+  $('#frNameSet').textContent=(THEMES[S.theme]||THEMES.white).n;
   if(!S.curtain)$('#curtain').style.display='none';
 }
 document.querySelectorAll('.seg[data-key] button').forEach(function(b){
@@ -649,7 +667,7 @@ $('#logoFile').onchange=function(){
   };img.src=u;this.value='';
 };
 $('#logoDel').onclick=function(){S.logo=null;logoImg=null;save();renderStrip();if(mode==='result')renderSheet();};
-$('#btnSet').onclick=function(){$('#settings').style.display='block';};
+$('#btnSet').onclick=function(){$('#settings').style.display='block';renderStrip();};
 $('#setClose').onclick=function(){$('#settings').style.display='none';};
 $('#btnFull').onclick=function(){
   try{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen();}catch(e){}
