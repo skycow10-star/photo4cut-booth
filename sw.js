@@ -1,6 +1,6 @@
-var V='booth-v13';
+var V='booth-v14';
 var FILES=['./','./index.html','./manifest.json','./icon-192.png','./icon-512.png','./lib/gifenc.js','./lib/qrcode.js','./fonts/PretendardVariable.woff2'];
-var IMGS=['frame_film.jpg','frame_check.jpg','frame_doodle.jpg','frame_spring.jpg'].map(function(f){return './img/'+f});
+var IMGS=['frame_spring.jpg','frame_grid.jpg','frame_film.jpg','frame_check.jpg','frame_doodle.jpg','frame_animal.jpg','frame_strawberry.jpg','frame_clover.jpg','frame_dream.jpg','frame_squirrel.jpg','frame_xmaswhite.jpg','frame_xmasnight.jpg','frame_aurora.jpg'].map(function(f){return './img/'+f});
 self.addEventListener('install',function(e){e.waitUntil(caches.open(V).then(function(c){return c.addAll(FILES).then(function(){return Promise.all(IMGS.map(function(u){return c.add(u).catch(function(){})}))})}).then(function(){return self.skipWaiting()}));});
 self.addEventListener('activate',function(e){e.waitUntil(caches.keys().then(function(ks){return Promise.all(ks.filter(function(k){return k!==V}).map(function(k){return caches.delete(k)}))}).then(function(){return self.clients.claim()}));});
 self.addEventListener('fetch',function(e){

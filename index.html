@@ -219,7 +219,7 @@ html,body{background:#fff;overflow:visible;height:auto}
     <div class="sec"><span>필터</span><div class="seg" id="fxRow"></div></div>
     <div class="rbtns">
       <button class="btn blue wide" id="btnPrint">인쇄해요</button>
-      <button class="btn dark wide" id="btnSave">이미지로 저장·공유해요</button>
+      <button class="btn dark wide" id="btnSave">이미지 저장·공유해요</button>
       <button class="btn line" id="btnGif">움짤(GIF) 저장해요</button>
       <button class="btn line" id="btnQr" hidden>QR로 휴대폰에 받아요</button>
       <button class="btn text" id="btnRepick">사진 다시 고르기</button>
@@ -273,10 +273,19 @@ var THEMES={
  baby:{n:'베이비 블루',simple:1,bg:'#EAF4FF',fg:'#243B53'},
  spink:{n:'소프트 핑크',simple:1,bg:'#FFF0F5',fg:'#4A353D'},
  lav:{n:'라벤더 밀크',simple:1,bg:'#F3EFFF',fg:'#3B3355'},
+ spring:{n:'봄날 벚꽃',simple:1,img:'img/frame_spring.jpg',bg:'#FAF6F0',fg:'#4A3B3C'},
+ grid:{n:'모눈 노트',simple:1,img:'img/frame_grid.jpg',bg:'#F8F8F6',fg:'#141414'},
  film:{n:'실버 필름',simple:1,img:'img/frame_film.jpg',bg:'#D9DCE1',fg:'#1F242D'},
  check:{n:'하늘 체크',simple:1,img:'img/frame_check.jpg',bg:'#EAF4FF',fg:'#2B3A4A'},
  doodle:{n:'파스텔 낙서',simple:1,img:'img/frame_doodle.jpg',bg:'#FBF7EE',fg:'#3D3832'},
- spring:{n:'봄날 벚꽃',simple:1,img:'img/frame_spring.jpg',bg:'#FAF6F0',fg:'#4A3B3C'}
+ animal:{n:'파스텔 동물 친구들',simple:1,img:'img/frame_animal.jpg',bg:'#FFF8EE',fg:'#4A3F35'},
+ strawberry:{n:'딸기 베이커리',simple:1,img:'img/frame_strawberry.jpg',bg:'#FFF0F2',fg:'#5C3A42'},
+ clover:{n:'네잎클로버',simple:1,img:'img/frame_clover.jpg',bg:'#F1F8EE',fg:'#2F4538'},
+ dream:{n:'구름별 꿈나라',simple:1,img:'img/frame_dream.jpg',bg:'#EEF0FF',fg:'#393B58'},
+ squirrel:{n:'다람쥐 베이커리',simple:1,img:'img/frame_squirrel.jpg',bg:'#FBF3E8',fg:'#4E3B2C'},
+ xmaswhite:{n:'화이트 크리스마스',simple:1,img:'img/frame_xmaswhite.jpg',bg:'#FBF8F4',fg:'#4A3535'},
+ xmasnight:{n:'미드나잇 크리스마스',simple:1,img:'img/frame_xmasnight.jpg',bg:'#141B2E',fg:'#F8FAFC'},
+ aurora:{n:'오로라 별빛',simple:1,img:'img/frame_aurora.jpg',bg:'#F1EEFA',fg:'#3B3654'}
 };
 function rng(seed){return function(){seed=(seed*1664525+1013904223)%4294967296;return seed/4294967296;};}
 function heart(c,x,y,r){c.beginPath();c.moveTo(x,y+r*.9);c.bezierCurveTo(x+r*1.7,y-r*.1,x+r*.8,y-r*1.5,x,y-r*.5);c.bezierCurveTo(x-r*.8,y-r*1.5,x-r*1.7,y-r*.1,x,y+r*.9);c.closePath();c.fill();}
