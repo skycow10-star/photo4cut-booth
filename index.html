@@ -269,13 +269,14 @@ var $=function(s){return document.querySelector(s)};
 var THEMES={
  white:{n:'스튜디오 화이트',simple:1,bg:'#FFFFFF',fg:'#141414'},
  black:{n:'리얼 블랙',simple:1,bg:'#141414',fg:'#F5F5F7'},
- ivory:{n:'웜 아이보리',simple:1,bg:'#F4F0E8',fg:'#3A352F'},
- gray:{n:'쿨 그레이',simple:1,bg:'#E5E7EB',fg:'#1F2937'},
- navy:{n:'딥 네이비',simple:1,bg:'#192338',fg:'#E2E8F0'},
- cobalt:{n:'코발트 블루',simple:1,bg:'#1B56FD',fg:'#FFFFFF'},
- spring:{n:'봄날 벚꽃',simple:1,img:'img/frame_spring.jpg',bg:'#FAF6F0',fg:'#4A3B3C'},
- grid:{n:'모눈 노트',simple:1,img:'img/frame_grid.jpg',bg:'#F8F8F6',fg:'#141414'},
- nightsky:{n:'밤하늘',simple:1,img:'img/frame_night.jpg',bg:'#0F131F',fg:'#F8FAFC'}
+ butter:{n:'버터 크림',simple:1,bg:'#FFF9E6',fg:'#4A4238'},
+ baby:{n:'베이비 블루',simple:1,bg:'#EAF4FF',fg:'#243B53'},
+ spink:{n:'소프트 핑크',simple:1,bg:'#FFF0F5',fg:'#4A353D'},
+ lav:{n:'라벤더 밀크',simple:1,bg:'#F3EFFF',fg:'#3B3355'},
+ film:{n:'실버 필름',simple:1,img:'img/frame_film.jpg',bg:'#D9DCE1',fg:'#1F242D'},
+ check:{n:'하늘 체크',simple:1,img:'img/frame_check.jpg',bg:'#EAF4FF',fg:'#2B3A4A'},
+ doodle:{n:'파스텔 낙서',simple:1,img:'img/frame_doodle.jpg',bg:'#FBF7EE',fg:'#3D3832'},
+ spring:{n:'봄날 벚꽃',simple:1,img:'img/frame_spring.jpg',bg:'#FAF6F0',fg:'#4A3B3C'}
 };
 function rng(seed){return function(){seed=(seed*1664525+1013904223)%4294967296;return seed/4294967296;};}
 function heart(c,x,y,r){c.beginPath();c.moveTo(x,y+r*.9);c.bezierCurveTo(x+r*1.7,y-r*.1,x+r*.8,y-r*1.5,x,y-r*.5);c.bezierCurveTo(x-r*.8,y-r*1.5,x-r*1.7,y-r*.1,x,y+r*.9);c.closePath();c.fill();}
