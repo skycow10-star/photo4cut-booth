@@ -296,7 +296,7 @@ function sheetSpec(){
   var L=[],W,H,i,j;
   if(S.paper==='a4'){
     W=2480;H=3508;var k=.93,sw=Math.round(600*k),sh=Math.round(1800*k),gx=16,gy=20,rows=S.copies===2?2:1;
-    var tw=4*sw+3*gx,th=rows*sh+(rows-1)*gy,x0=Math.round((W-tw)/2),y0=Math.round((H-th)/2);
+    var tw=4*sw+3*gx,th=rows*sh+(rows-1)*gy,x0=Math.round((W-tw)/2),y0=Math.round((H-(2*sh+gy))/2);
     for(j=0;j<rows;j++)for(i=0;i<4;i++)L.push({x:x0+i*(sw+gx),y:y0+j*(sh+gy),k:k,w:sw,h:sh});
     return {W:W,H:H,L:L,a4:true,x0:x0,y0:y0,sw:sw,sh:sh,gx:gx,gy:gy,rows:rows};
   }
@@ -490,7 +490,7 @@ function syncUI(){
   var a4=S.paper==='a4';
   $('#copiesLabel').textContent=a4?'A4 한 장에 (잘라서 사용)':'4x6 용지 한 장에';
   $('#cp2').textContent=a4?'8줄 (2단)':'2줄 (잘라서 2장)';
-  $('#cp1').textContent=a4?'4줄 (1단, 가운데)':'1줄 (가운데)';
+  $('#cp1').textContent=a4?'4줄 (1단, 위쪽)':'1줄 (가운데)';
   $('#txt').value=S.text;
 }
 document.querySelectorAll('.seg[data-key] button').forEach(function(b){
