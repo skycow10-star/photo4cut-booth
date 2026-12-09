@@ -1,4 +1,4 @@
-var V='booth-v11';
+var V='booth-v12';
 var FILES=['./','./index.html','./manifest.json','./icon-192.png','./icon-512.png','./lib/gifenc.js','./lib/qrcode.js','./fonts/PretendardVariable.woff2'];
 var IMGS=['frame_spring.jpg','frame_grid.jpg','frame_night.jpg'].map(function(f){return './img/'+f});
 self.addEventListener('install',function(e){e.waitUntil(caches.open(V).then(function(c){return c.addAll(FILES).then(function(){return Promise.all(IMGS.map(function(u){return c.add(u).catch(function(){})}))})}).then(function(){return self.skipWaiting()}));});
