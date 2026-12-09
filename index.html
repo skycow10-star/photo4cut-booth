@@ -550,7 +550,7 @@ $('#btnGif').onclick=function(){
   toast('움짤을 만들고 있어요…');
   setTimeout(function(){try{saveBlob(makeGif(),'gif');}catch(e){toast('움짤을 만들지 못했어요');}},50);
 };
-var QR_API='';
+var QR_API='https://photo4cut-qr.skycow10.workers.dev';
 function stripJpeg(){return new Promise(function(res){var c=document.createElement('canvas');c.width=600;c.height=1800;drawStrip(c.getContext('2d'),0,false);c.toBlob(res,'image/jpeg',.92);});}
 function showQr(r){
   var q=qrcode(0,'M');q.addData(r.url);q.make();

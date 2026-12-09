@@ -1,0 +1,8 @@
+name = "photo4cut-qr"
+main = "worker.js"
+compatibility_date = "2025-11-01"
+workers_dev = true
+
+[[kv_namespaces]]
+binding = "PHOTOS"
+id = "74e73a4e489f4dcd8d3970ab27b7b01c"
