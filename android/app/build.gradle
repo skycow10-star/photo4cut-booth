@@ -52,4 +52,6 @@ android {
 dependencies {
     implementation 'com.herohan:UVCAndroid:1.0.13'
     implementation 'androidx.appcompat:appcompat:1.6.1'
+    // Kotlin 표준 라이브러리 버전 맞추기 (중복 클래스 오류 방지)
+    implementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22')
 }
