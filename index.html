@@ -420,10 +420,45 @@ function renderSheet(){
 
 /* ---------- 카메라 ---------- */
 var devs=[];
-function stopCam(){if(stream){stream.getTracks().forEach(function(t){t.onended=null;t.stop();});stream=null;}camReady=false;}
+/* 앱(APK)에서 열었을 때: USB 캡처카드를 앱이 직접 읽어서 넘겨준다 */
+var APP=window.BoothApp||null,USBID='__usb__',usbTimer=null,usbCv=null,usbWait=null;
+function appInfo(){try{return JSON.parse(APP.info())}catch(e){return {}}}
+function stopUsb(){if(usbTimer){clearTimeout(usbTimer);usbTimer=null;}if(usbWait){clearTimeout(usbWait);usbWait=null;}}
+function startUsb(){
+  var hi=S.res==='720'?[1280,720]:[1920,1080];try{APP.setSize(hi[0],hi[1]);}catch(e){}
+  return new Promise(function(res,rej){
+    var t0=Date.now();
+    (function wait(){var i=appInfo();usbWait=null;
+      if(i.open&&i.seq>0&&i.w>0)return res(i);
+      if(!i.device||Date.now()-t0>10000)return rej(new Error(i.device?'usbwait':'nousb'));
+      usbWait=setTimeout(wait,200);})();
+  }).then(function(i){
+    usbCv=usbCv||document.createElement('canvas');usbCv.width=i.w;usbCv.height=i.h;
+    var cx=usbCv.getContext('2d'),last=-1,dec=false;
+    (function pump(){
+      usbTimer=setTimeout(pump,30);
+      if(dec)return;var q=APP.seq();if(q===last)return;last=q;
+      var b=APP.frame();if(!b)return;dec=true;
+      var bin=atob(b),u=new Uint8Array(bin.length);for(var k=0;k<bin.length;k++)u[k]=bin.charCodeAt(k);
+      createImageBitmap(new Blob([u],{type:'image/jpeg'})).then(function(bm){
+        if(usbCv.width!==bm.width||usbCv.height!==bm.height){usbCv.width=bm.width;usbCv.height=bm.height;}
+        cx.drawImage(bm,0,0);if(bm.close)bm.close();
+      }).catch(function(){}).then(function(){dec=false;});
+    })();
+    stream=usbCv.captureStream(30);video.srcObject=stream;
+    return video.play().catch(function(){});
+  });
+}
+window.onBoothUsb=function(st){
+  if(st==='open'){if(!busy)initCam();}
+  else if(st==='detach'||st==='close'){if(usbTimer){stopCam();showNoCam('캡처카드 연결이 끊어졌어요.<br>다시 꽂으면 자동으로 이어져요.');}}
+  else if(st==='denied'){showNoCam('캡처카드 사용이 허용되지 않았어요.<br>캡처카드를 뺐다 다시 꽂고 \'확인\'을 눌러 주세요.');}
+};
+function stopCam(){stopUsb();if(stream){stream.getTracks().forEach(function(t){t.onended=null;t.stop();});stream=null;}camReady=false;}
 function showNoCam(msg){$('#nocam').style.display='flex';if(msg)$('#nocamMsg').innerHTML=msg;camReady=false;updateGo();}
 function startCam(id){
   stopCam();
+  if(id===USBID)return startUsb();
   var hi=S.res==='720'?[1280,720]:[1920,1080],base={width:{ideal:hi[0]},height:{ideal:hi[1]}};
   var v=id?Object.assign({deviceId:{exact:id}},base):Object.assign({facingMode:{ideal:'user'}},base);
   return navigator.mediaDevices.getUserMedia({video:v,audio:false}).then(function(s){
@@ -439,11 +474,23 @@ function listDevs(){
     devs=all.filter(function(d){return d.kind==='videoinput'});
     var sel=$('#camSel');sel.innerHTML='';
     var cur=stream&&stream.getVideoTracks()[0]?stream.getVideoTracks()[0].getSettings().deviceId:'';
+    if(APP&&appInfo().device){var uo=document.createElement('option');uo.value=USBID;uo.textContent='USB 캡처카드 ('+(appInfo().name||'앱')+')';if(usbTimer)uo.selected=true;sel.appendChild(uo);}
     devs.forEach(function(d,i){var o=document.createElement('option');o.value=d.deviceId;o.textContent=d.label||('카메라 '+(i+1));if(d.deviceId===cur)o.selected=true;sel.appendChild(o);});
   });
 }
 var INTERNAL=/facing|front|back|rear|전면|후면|camera\s?\d/i;
 function initCam(){
+  if(APP&&appInfo().device){
+    return startCam(USBID).then(function(){return listDevs().catch(function(){});}).then(function(){
+      $('#nocam').style.display='none';camReady=true;updateGo();
+    }).catch(function(){
+      if(APP&&appInfo().device){try{APP.reconnect();}catch(e){}showNoCam('캡처카드를 준비하고 있어요.<br>\'허용\' 창이 뜨면 확인을 눌러 주세요.');}
+      else initCamWeb();
+    });
+  }
+  return initCamWeb();
+}
+function initCamWeb(){
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){showNoCam('이 브라우저에서는 카메라를 쓸 수 없어요.<br>크롬으로 https 주소에서 열어 주세요.');return Promise.resolve();}
   return startCam(S.deviceId||null).catch(function(){return startCam(null);}).then(function(){return listDevs();}).then(function(){
     var cur=stream.getVideoTracks()[0].getSettings().deviceId;
@@ -562,6 +609,7 @@ $('#cSet').onclick=function(e){e.stopPropagation();openCurtain(false);};
 var IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 function saveBlob(b,ext){
   var d=new Date(),nm='photo4cut_'+d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0')+'_'+String(d.getHours()).padStart(2,'0')+String(d.getMinutes()).padStart(2,'0')+String(d.getSeconds()).padStart(2,'0')+'.'+ext;
+  if(APP&&APP.saveImage){var fr=new FileReader();fr.onload=function(){var ok=false;try{ok=APP.saveImage(String(fr.result).split(',')[1],nm,b.type);}catch(e){}toast(ok?'갤러리에 저장했어요':'저장하지 못했어요');};fr.readAsDataURL(b);return;}
   var file=null;try{file=new File([b],nm,{type:b.type});}catch(e){}
   if(IOS&&file&&navigator.canShare&&navigator.canShare({files:[file]})){
     navigator.share({files:[file]}).catch(function(){});return;
@@ -611,6 +659,7 @@ $('#btnQr').onclick=function(){
   .then(function(){b.disabled=false;});
 };
 $('#btnPrint').onclick=function(){
+  if(APP&&APP.printImage){try{APP.printImage($('#sheet').toDataURL('image/png').split(',')[1],S.paper==='a4');}catch(e){toast('인쇄 창을 열지 못했어요');}return;}
   $('#sheet').toBlob(function(b){
     var img=$('#printImg'),u=URL.createObjectURL(b),a4=S.paper==='a4';
     $('#printStyle').textContent='@media print{@page{size:'+(a4?'A4':'4in 6in')+';margin:0}#printArea img{width:'+(a4?'210mm':'4in')+';height:'+(a4?'297mm':'6in')+'}}';
@@ -689,7 +738,7 @@ function fit(){
 video.addEventListener('loadedmetadata',function(){fit();});video.addEventListener('resize',function(){fit();});
 window.addEventListener('resize',fit);window.addEventListener('orientationchange',function(){setTimeout(fit,200)});
 
-if(!document.documentElement.requestFullscreen)$('#btnFull').style.display='none';
+if(!document.documentElement.requestFullscreen||APP)$('#btnFull').style.display='none';
 if(document.fonts&&document.fonts.load){Promise.all(['400 24px Pretendard','600 36px Pretendard','700 70px Pretendard'].map(function(f){return document.fonts.load(f);})).then(function(){renderStrip();if(mode==='result')renderSheet();if(mode==='pick')refreshPick();}).catch(function(){});}
 syncUI();loadLogo();renderStrip();fit();setTimeout(fit,100);loadFrameImgs();showCurtain();
 initCam();

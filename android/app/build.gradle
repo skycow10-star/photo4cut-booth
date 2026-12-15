@@ -1,0 +1,55 @@
+plugins {
+    id 'com.android.application'
+}
+
+def vc = (System.getenv('VERSION_CODE') ?: '1') as int
+
+android {
+    namespace 'kr.photo4cut.booth'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'kr.photo4cut.booth'
+        minSdk 29
+        targetSdk 34
+        versionCode vc
+        versionName "1.0.${vc}"
+    }
+
+    signingConfigs {
+        release {
+            def ks = System.getenv('KEYSTORE_FILE')
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv('KEYSTORE_PASS')
+                keyAlias System.getenv('KEY_ALIAS') ?: 'booth'
+                keyPassword System.getenv('KEYSTORE_PASS')
+                storeType 'pkcs12'
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    packagingOptions {
+        jniLibs { useLegacyPackaging true }
+        resources {
+            excludes += ['META-INF/DEPENDENCIES', 'META-INF/LICENSE*', 'META-INF/NOTICE*', '/META-INF/{AL2.0,LGPL2.1}']
+        }
+    }
+}
+
+dependencies {
+    implementation 'com.herohan:UVCAndroid:1.0.13'
+    implementation 'androidx.appcompat:appcompat:1.6.1'
+}
