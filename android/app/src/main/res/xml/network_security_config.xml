@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 같은 와이파이의 프린터(http://프린터IP:631)에 바로 인쇄하려면 암호화 안 된 연결이 필요해요 -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

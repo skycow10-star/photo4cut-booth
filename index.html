@@ -72,6 +72,10 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;background:none;paddin
 .row label b{color:var(--fg)}
 .row{padding:14px 0;border-bottom:1px solid var(--soft)}
 .row label{display:block;color:var(--mute);font-size:15px;font-weight:600;margin:0 0 10px}
+#directBox{margin-top:14px;display:none}#directBox .btn{width:100%}
+.prNote{margin:0 0 12px;font-size:16px;color:var(--mute)}.prNote b{color:var(--fg)}
+#prList{display:flex;flex-direction:column;gap:8px;margin-top:10px}#prList .btn{font-size:16px;height:auto;min-height:52px;padding:8px 14px;white-space:normal}#prList .btn.on{border-color:var(--accent);color:var(--accent)}
+.prIpRow{display:flex;gap:10px}.prIpRow input{flex:1}.prIpRow .btn{width:auto!important;flex:none;padding:0 18px}
 select,input[type=text]{width:100%;height:52px;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--fg);font:inherit;font-size:18px;padding:0 14px;-webkit-user-select:text;user-select:text}
 .seg{display:flex;gap:8px;flex-wrap:wrap}
 .seg button{min-height:48px;padding:0 16px;border-radius:10px;background:#fff;border:1px solid var(--line);font-size:17px;font-weight:600;transition:transform .1s}
@@ -222,6 +226,14 @@ html,body{background:#fff;overflow:visible;height:auto}
     <div class="seg" data-key="paper"><button data-v="4x6">4x6 사진용지 (엡손)</button><button data-v="a4">A4 (레이저)</button></div></div>
   <div class="row" style="border:0"><label id="copiesLabel">4x6 용지 한 장에</label>
     <div class="seg" data-key="copies"><button data-v="2" id="cp2">2줄 (잘라서 2장)</button><button data-v="1" id="cp1">1줄 (가운데)</button></div></div>
+  <div class="row" id="directRow" hidden style="border:0"><button class="tog" data-tog="direct">바로 인쇄 (인쇄 창 없이 와이파이 프린터로)</button>
+    <div id="directBox">
+      <p id="prNow" class="prNote"></p>
+      <button class="btn line" id="prFind">같은 와이파이에서 프린터 찾기</button>
+      <div id="prList"></div>
+      <label style="margin-top:14px">못 찾으면 프린터 IP 주소를 넣어요 (프린터 화면 → 와이파이 정보)</label>
+      <div class="prIpRow"><input type="text" id="prIp" placeholder="예: 192.168.0.25" inputmode="decimal"><button class="btn line" id="prCheck">연결 확인</button></div>
+    </div></div>
 </div>
 
 <div id="result">
@@ -659,7 +671,17 @@ $('#btnQr').onclick=function(){
   .then(function(){b.disabled=false;});
 };
 $('#btnPrint').onclick=function(){
-  if(APP&&APP.printImage){try{APP.printImage($('#sheet').toDataURL('image/png').split(',')[1],S.paper==='a4');}catch(e){toast('인쇄 창을 열지 못했어요');}return;}
+  if(APP&&APP.printImage){
+    var pb=$('#sheet').toDataURL('image/png').split(',')[1],pa4=S.paper==='a4';
+    if(DIRECT&&S.direct&&S.printer){
+      var btn=$('#btnPrint');btn.disabled=true;toast('프린터로 보내는 중이에요…');
+      window.onBoothPrint=function(ok,msg){btn.disabled=false;
+        if(ok){toast('인쇄를 보냈어요');}
+        else{toast('바로 인쇄가 안 돼서 인쇄 창을 열게요');try{APP.printImage(pb,pa4);}catch(e){}}};
+      try{APP.printDirect(pb,pa4,S.printer.url);}catch(e){btn.disabled=false;APP.printImage(pb,pa4);}
+      return;
+    }
+    try{APP.printImage(pb,pa4);}catch(e){toast('인쇄 창을 열지 못했어요');}return;}
   $('#sheet').toBlob(function(b){
     var img=$('#printImg'),u=URL.createObjectURL(b),a4=S.paper==='a4';
     $('#printStyle').textContent='@media print{@page{size:'+(a4?'A4':'4in 6in')+';margin:0}#printArea img{width:'+(a4?'210mm':'4in')+';height:'+(a4?'297mm':'6in')+'}}';
@@ -669,6 +691,25 @@ $('#btnPrint').onclick=function(){
 };
 
 /* ---------- 설정 UI ---------- */
+var DIRECT=!!(APP&&APP.printDirect);
+function esc(t){return String(t).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]});}
+function pickPrinter(p){S.printer=p;S.direct=true;save();syncUI();[].forEach.call($('#prList').children,function(c){c.classList.toggle('on',c.dataset.url===p.url)});toast('프린터를 골랐어요: '+p.name);}
+if(DIRECT){
+  $('#directRow').hidden=false;
+  $('#prFind').onclick=function(){var b=this;b.disabled=true;b.textContent='찾는 중이에요… (약 6초)';$('#prList').innerHTML='';
+    window.onBoothPrinters=function(js){b.disabled=false;b.textContent='같은 와이파이에서 프린터 찾기';
+      var l=[];try{l=JSON.parse(js);}catch(e){}
+      if(!l.length){toast('프린터를 못 찾았어요. IP 주소를 넣어 주세요');return;}
+      l.forEach(function(p){var o=document.createElement('button');o.className='btn line'+(S.printer&&S.printer.url===p.url?' on':'');
+        o.textContent=p.name+'  ('+p.host+')';o.dataset.url=p.url;o.onclick=function(){pickPrinter(p);};$('#prList').appendChild(o);});
+    };
+    APP.findPrinters();};
+  $('#prCheck').onclick=function(){var ip=$('#prIp').value.trim().replace(/^https?:\/\//,'').replace(/\/.*$/,'');if(!ip){toast('IP 주소를 넣어 주세요');return;}
+    var host=ip.indexOf(':')>0?ip:ip+':631',b=this;b.disabled=true;
+    window.onBoothPrinterCheck=function(ok,name,url){b.disabled=false;
+      if(ok)pickPrinter({name:name||ip,host:ip,url:url});else toast('프린터에 연결하지 못했어요. 같은 와이파이인지 확인해 주세요');};
+    APP.checkPrinter('http://'+host+'/ipp/print');};
+}
 function toast(m){var t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(function(){t.classList.remove('on')},2200);}
 function chips(box){
   box.innerHTML='';
@@ -691,6 +732,8 @@ function syncUI(){
   $('#cp2').textContent=a4?'8줄 (2단)':'2줄 (잘라서 2장)';
   $('#cp1').textContent=a4?'4줄 (1단, 위쪽)':'1줄 (가운데)';
   $('#txt').value=S.text;
+  if(DIRECT){$('#directBox').style.display=S.direct?'block':'none';
+    $('#prNow').innerHTML=S.printer?'지금 프린터: <b>'+esc(S.printer.name)+'</b> ('+esc(S.printer.host)+')':'아직 프린터를 고르지 않았어요. 아래에서 찾아 주세요.';}
   var fr=$('#fxRow');fr.innerHTML='';
   FILTERS.forEach(function(f){var b=document.createElement('button');b.textContent=f[1];if((S.filter||'none')===f[0])b.className='on';
     b.onclick=function(){S.filter=f[0];save();syncUI();renderStrip();if(mode==='result')renderSheet();};fr.appendChild(b);});
@@ -700,7 +743,7 @@ function syncUI(){
   if(!S.curtain)$('#curtain').style.display='none';
 }
 document.querySelectorAll('.seg[data-key] button').forEach(function(b){
-  b.onclick=function(){var key=this.parentNode.dataset.key;var v=this.dataset.v;S[key]=isNaN(Number(v))||v==='4x6'?v:Number(v);save();syncUI();if((key==='copies'||key==='paper')&&mode==='result')renderSheet();if(key==='view')fit();if(key==='res'&&camReady){startCam(S.deviceId||null).then(fit).catch(function(){});}};
+  b.onclick=function(){var key=this.parentNode.dataset.key;var v=this.dataset.v;S[key]=isNaN(Number(v))||v==='4x6'?v:Number(v);save();syncUI();if((key==='copies'||key==='paper')&&mode==='result')renderSheet();if(key==='view')fit();if(key==='res'&&camReady){startCam(usbTimer?USBID:(S.deviceId||null)).then(fit).catch(function(){});}};
 });
 document.querySelectorAll('[data-tog]').forEach(function(b){
   b.onclick=function(){var k=this.dataset.tog;S[k]=!S[k];save();syncUI();renderStrip();if(mode==='result')renderSheet();};

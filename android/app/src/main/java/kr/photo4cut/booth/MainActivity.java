@@ -17,6 +17,8 @@ import android.graphics.pdf.PdfDocument;
 import android.hardware.usb.UsbDevice;
 import android.hardware.usb.UsbInterface;
 import android.net.Uri;
+import android.net.nsd.NsdManager;
+import android.net.nsd.NsdServiceInfo;
 import android.os.Bundle;
 import android.os.CancellationSignal;
 import android.os.Handler;
@@ -60,6 +62,7 @@ import com.serenegiant.usb.IFrameCallback;
 import com.serenegiant.usb.Size;
 import com.serenegiant.usb.UVCCamera;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
@@ -67,6 +70,9 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.ByteBuffer;
+import java.net.Inet6Address;
+import java.net.InetAddress;
+import java.util.ArrayDeque;
 import java.util.List;
 
 /**
@@ -440,6 +446,63 @@ public class MainActivity extends AppCompatActivity {
             }
         }
 
+        /** 같은 와이파이의 프린터 찾기(약 5초). 결과는 window.onBoothPrinters(JSON 문자열) */
+        @JavascriptInterface
+        public void findPrinters() { ui.post(MainActivity.this::discoverPrinters); }
+
+        /** 프린터 연결 확인. 결과는 window.onBoothPrinterCheck(ok, 이름, 주소) */
+        @JavascriptInterface
+        public void checkPrinter(String url) {
+            new Thread(() -> {
+                try {
+                    Ipp.Resp r = Ipp.getAttributes(url);
+                    String name = r.first("printer-make-and-model");
+                    if (name.isEmpty()) name = r.first("printer-info");
+                    if (name.isEmpty()) name = r.first("printer-name");
+                    jsCall("onBoothPrinterCheck", "true," + JSONObject.quote(name) + "," + JSONObject.quote(url));
+                } catch (Exception e) {
+                    Log.e(TAG, "checkPrinter", e);
+                    jsCall("onBoothPrinterCheck", "false," + JSONObject.quote(String.valueOf(e.getMessage())) + "," + JSONObject.quote(url));
+                }
+            }).start();
+        }
+
+        /** 인쇄 창 없이 프린터로 바로 보내기. 결과는 window.onBoothPrint(ok, 메시지) */
+        @JavascriptInterface
+        public void printDirect(String b64, boolean a4, String url) {
+            new Thread(() -> {
+                String msg;
+                boolean ok = false;
+                try {
+                    byte[] png = Base64.decode(b64, Base64.DEFAULT);
+                    Bitmap bmp = BitmapFactory.decodeByteArray(png, 0, png.length);
+                    if (bmp == null) throw new IOException("그림을 읽지 못했어요");
+                    Ipp.Resp caps = Ipp.getAttributes(url);
+                    List<String> fmts = caps.strs("document-format-supported");
+                    byte[] doc;
+                    String fmt;
+                    if (fmts.isEmpty() || fmts.contains("image/jpeg")) {
+                        ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                        bmp.compress(Bitmap.CompressFormat.JPEG, 95, bo);
+                        doc = bo.toByteArray();
+                        fmt = "image/jpeg";
+                    } else if (fmts.contains("application/pdf")) {
+                        doc = bitmapPdf(bmp, a4);
+                        fmt = "application/pdf";
+                    } else {
+                        throw new IOException("이 프린터는 바로 인쇄 형식을 지원하지 않아요");
+                    }
+                    Ipp.Resp r = Ipp.printJob(url, doc, fmt, a4, caps);
+                    ok = r.ok();
+                    msg = ok ? "" : ("프린터 응답 " + Integer.toHexString(r.status) + " " + r.first("status-message"));
+                } catch (Exception e) {
+                    Log.e(TAG, "printDirect", e);
+                    msg = String.valueOf(e.getMessage());
+                }
+                jsCall("onBoothPrint", ok + "," + JSONObject.quote(msg));
+            }).start();
+        }
+
         @JavascriptInterface
         public void printImage(String b64, boolean a4) {
             try {
@@ -454,6 +517,123 @@ public class MainActivity extends AppCompatActivity {
     }
 
     /* ---------------- 인쇄 ---------------- */
+
+    void jsCall(String fn, String args) {
+        ui.post(() -> {
+            if (web != null) web.evaluateJavascript("window." + fn + "&&window." + fn + "(" + args + ")", null);
+        });
+    }
+
+    static byte[] bitmapPdf(Bitmap bmp, boolean a4) throws IOException {
+        int pw = a4 ? 595 : 288, ph = a4 ? 842 : 432; // 1/72인치 단위
+        PdfDocument doc = new PdfDocument();
+        try {
+            PdfDocument.Page page = doc.startPage(new PdfDocument.PageInfo.Builder(pw, ph, 1).create());
+            float bw = bmp.getWidth(), bh = bmp.getHeight();
+            float k = Math.min(pw / bw, ph / bh);
+            float dx = (pw - bw * k) / 2f, dy = (ph - bh * k) / 2f;
+            page.getCanvas().drawBitmap(bmp, null, new RectF(dx, dy, dx + bw * k, dy + bh * k), new Paint(Paint.FILTER_BITMAP_FLAG));
+            doc.finishPage(page);
+            ByteArrayOutputStream bo = new ByteArrayOutputStream();
+            doc.writeTo(bo);
+            return bo.toByteArray();
+        } finally {
+            doc.close();
+        }
+    }
+
+    /* 와이파이 프린터 찾기 (mDNS, _ipp._tcp) */
+    NsdManager nsd;
+    NsdManager.DiscoveryListener discL;
+    final ArrayDeque<NsdServiceInfo> resolveQ = new ArrayDeque<>();
+    boolean resolving = false;
+    JSONArray foundPrinters;
+
+    void discoverPrinters() {
+        if (discL != null) return; // 이미 찾는 중
+        nsd = (NsdManager) getSystemService(NSD_SERVICE);
+        foundPrinters = new JSONArray();
+        resolveQ.clear();
+        resolving = false;
+        discL = new NsdManager.DiscoveryListener() {
+            @Override public void onStartDiscoveryFailed(String t, int e) { Log.e(TAG, "nsd start " + e); }
+            @Override public void onStopDiscoveryFailed(String t, int e) { }
+            @Override public void onDiscoveryStarted(String t) { }
+            @Override public void onDiscoveryStopped(String t) { }
+            @Override public void onServiceFound(NsdServiceInfo si) { ui.post(() -> { resolveQ.add(si); resolveNext(); }); }
+            @Override public void onServiceLost(NsdServiceInfo si) { }
+        };
+        try {
+            nsd.discoverServices("_ipp._tcp", NsdManager.PROTOCOL_DNS_SD, discL);
+        } catch (Exception e) {
+            Log.e(TAG, "discover", e);
+        }
+        ui.postDelayed(() -> {
+            try { nsd.stopServiceDiscovery(discL); } catch (Exception ignored) { }
+            discL = null;
+            jsCall("onBoothPrinters", JSONObject.quote(foundPrinters.toString()));
+        }, 6000);
+    }
+
+    @SuppressWarnings("deprecation")
+    void resolveNext() {
+        if (resolving || resolveQ.isEmpty() || nsd == null) return;
+        resolving = true;
+        NsdServiceInfo si = resolveQ.poll();
+        try {
+            nsd.resolveService(si, new NsdManager.ResolveListener() {
+                @Override
+                public void onResolveFailed(NsdServiceInfo s, int e) {
+                    ui.post(() -> { resolving = false; resolveNext(); });
+                }
+
+                @Override
+                public void onServiceResolved(NsdServiceInfo s) {
+                    ui.post(() -> {
+                        try {
+                            InetAddress h = s.getHost();
+                            if (h != null) {
+                                String host = h.getHostAddress();
+                                if (h instanceof Inet6Address) {
+                                    int pct = host.indexOf('%');
+                                    if (pct > 0) host = host.substring(0, pct);
+                                    host = "[" + host + "]";
+                                }
+                                String rp = "ipp/print";
+                                byte[] rpb = s.getAttributes() != null ? s.getAttributes().get("rp") : null;
+                                if (rpb != null && rpb.length > 0) rp = new String(rpb, "UTF-8");
+                                String url = "http://" + host + ":" + s.getPort() + "/" + rp;
+                                boolean dup = false;
+                                for (int i = 0; i < foundPrinters.length(); i++)
+                                    if (foundPrinters.getJSONObject(i).getString("name").equals(s.getServiceName())) dup = true;
+                                if (!dup && !(h instanceof Inet6Address && hasV4(s.getServiceName()))) {
+                                    JSONObject o = new JSONObject();
+                                    o.put("name", s.getServiceName());
+                                    o.put("host", host);
+                                    o.put("url", url);
+                                    foundPrinters.put(o);
+                                }
+                            }
+                        } catch (Exception e) {
+                            Log.e(TAG, "resolve", e);
+                        }
+                        resolving = false;
+                        resolveNext();
+                    });
+                }
+            });
+        } catch (Exception e) {
+            resolving = false;
+        }
+    }
+
+    boolean hasV4(String name) {
+        try {
+            for (int i = 0; i < foundPrinters.length(); i++)
+                if (foundPrinters.getJSONObject(i).getString("name").equals(name)) return true;
+        } catch (Exception ignored) { }
+        return false;
+    }
 
     void doPrint(Bitmap bmp, boolean a4) {
         PrintManager pm = (PrintManager) getSystemService(PRINT_SERVICE);
