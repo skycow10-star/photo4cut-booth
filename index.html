@@ -45,6 +45,11 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;background:none;paddin
 #count .msg{color:#fff;font-size:22px;font-weight:600;background:rgba(0,0,0,.5);padding:8px 20px;border-radius:9999px}
 @keyframes pop{0%{transform:scale(1.2);opacity:0}25%{transform:scale(1);opacity:1}100%{transform:scale(.96);opacity:.92}}
 #flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:60}
+.blade{position:absolute;left:0;right:0;height:50.5%;background:#000;z-index:6;pointer-events:none;transform:scaleY(0);transition:transform .07s ease-in}
+#bladeT{top:0;transform-origin:top}#bladeB{bottom:0;transform-origin:bottom}
+#stage.shut .blade{transform:scaleY(1)}
+#stage.open .blade{transition:transform .16s ease-out}
+.flyShot{position:fixed;z-index:61;pointer-events:none;border:6px solid #fff;border-radius:6px;box-shadow:0 10px 30px rgba(0,0,0,.35);transform-origin:center;transition:transform .6s cubic-bezier(.5,0,.75,0),opacity .6s ease-in}
 #flash.on{opacity:.95}
 #flash.fade{transition:opacity .25s ease-out}
 #badge{position:absolute;left:16px;top:16px;background:rgba(0,0,0,.6);color:#fff;padding:8px 16px;border-radius:9999px;font-size:18px;font-weight:600;display:none}
@@ -170,6 +175,7 @@ html,body{background:#fff;overflow:visible;height:auto}
         <video id="video" playsinline muted autoplay></video>
         <div id="guide"></div>
         <div id="count"></div>
+        <div class="blade" id="bladeT"></div><div class="blade" id="bladeB"></div>
         <div id="badge"></div>
         <div id="nocam">
           <div id="nocamMsg">카메라 신호가 없어요.<br>카메라 전원 · HDMI 선 · 캡처카드 연결을 확인해 주세요.</div>
@@ -220,7 +226,7 @@ html,body{background:#fff;overflow:visible;height:auto}
   <div class="row"><button class="tog" data-tog="mirror">화면 좌우반전 (거울처럼)</button></div>
   <div class="row"><button class="tog" data-tog="curtain">시작 화면 쓰기</button></div>
   <div class="row"><button class="tog" data-tog="qr">QR로 휴대폰에 받기 (인터넷 필요)</button></div>
-  <div class="row"><button class="tog" data-tog="sound">카운트다운 소리</button></div>
+  <div class="row"><button class="tog" data-tog="sound">카운트다운·셔터 소리</button></div>
   <div class="secT">인쇄</div>
   <div class="row"><label>인쇄 용지</label>
     <div class="seg" data-key="paper"><button data-v="4x6">4x6 사진용지 (엡손)</button><button data-v="a4">A4 (레이저)</button></div></div>
@@ -525,6 +531,23 @@ $('#camSel').onchange=function(){S.deviceId=this.value;save();startCam(S.deviceI
 /* ---------- 촬영 ---------- */
 function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
 var ac=null;
+function shutterTo(x,t){
+  var M=x.createGain();M.gain.value=.55;M.connect(x.destination);
+  function burst(at,dur,fr,q,vol){var len=Math.ceil(x.sampleRate*dur),b=x.createBuffer(1,len,x.sampleRate),d=b.getChannelData(0);for(var i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,5);
+    var so=x.createBufferSource(),f=x.createBiquadFilter(),g=x.createGain();so.buffer=b;f.type='bandpass';f.frequency.value=fr;f.Q.value=q;g.gain.value=vol;so.connect(f);f.connect(g);g.connect(M);so.start(at);}
+  function thump(at,fr,dur,vol){var o=x.createOscillator(),g=x.createGain();o.frequency.setValueAtTime(fr,at);o.frequency.exponentialRampToValueAtTime(fr*.45,at+dur);g.gain.setValueAtTime(vol,at);g.gain.exponentialRampToValueAtTime(.001,at+dur);o.connect(g);g.connect(M);o.start(at);o.stop(at+dur+.01);}
+  burst(t,.03,4200,1.1,1.1);burst(t,.012,9000,1.5,.5);thump(t,210,.045,.45);
+  burst(t+.085,.055,2300,.9,.9);burst(t+.085,.018,6500,1.6,.45);thump(t+.085,130,.09,.55);
+}
+function shutter(){if(!S.sound)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();shutterTo(ac,ac.currentTime+.005);}catch(e){}}
+function flyShot(shot){try{
+  var g=$('#guide'),gr=g.getBoundingClientRect(),src=(getComputedStyle(g).display!=='none'&&gr.width>20)?gr:$('#stage').getBoundingClientRect();
+  var sd=$('#side').getBoundingClientRect(),tx=sd.width>20?sd.left+sd.width/2:innerWidth/2,ty=sd.width>20?sd.top+sd.height/2:innerHeight;
+  var c=document.createElement('canvas'),w=Math.min(520,shot.width);c.width=w;c.height=Math.round(w*shot.height/shot.width);c.getContext('2d').drawImage(shot,0,0,c.width,c.height);
+  c.className='flyShot';c.style.left=src.left+'px';c.style.top=src.top+'px';c.style.width=src.width+'px';c.style.height=src.height+'px';document.body.appendChild(c);
+  var dx=tx-(src.left+src.width/2),dy=ty-(src.top+src.height/2),sc=Math.max(.12,Math.min(.35,(sd.width||200)*.6/src.width));
+  requestAnimationFrame(function(){requestAnimationFrame(function(){c.style.transform='translate('+dx+'px,'+dy+'px) scale('+sc+') rotate(-6deg)';c.style.opacity='0';});});
+  setTimeout(function(){c.remove();},700);}catch(e){}}
 function beep(f,d){if(!S.sound)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();var o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.value=.07;o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+d);}catch(e){}}
 function grab(W,H){
   W=W||1040;H=H||720;
@@ -553,11 +576,14 @@ async function shoot(n,label,onShot,after){
     var rec=setInterval(function(){if(Date.now()-t0>=from){try{mo.push(grab(240,166));}catch(e){}if(mo.length>10)mo.shift();}},140);
     for(var k=S.count;k>0;k--){cnt.style.display='flex';cnt.innerHTML='<div class="num">'+k+'</div><div class="msg">카메라를 바라봐 주세요</div>';beep(k===1?880:620,.09);await sleep(1000);}
     cnt.style.display='none';
-    fl.classList.remove('fade');fl.classList.add('on');
     clearInterval(rec);
-    var shot=grab(),last=document.createElement('canvas');last.width=240;last.height=166;last.getContext('2d').drawImage(shot,0,0,240,166);mo.push(last);shot._mo=mo;
-    onShot(s,shot);beep(1320,.18);
-    await sleep(60);fl.classList.add('fade');fl.classList.remove('on');
+    var shot=grab(),stg=$('#stage');
+    shutter();stg.classList.remove('open');stg.classList.add('shut');
+    await sleep(75);
+    fl.classList.remove('fade');fl.classList.add('on');
+    var last=document.createElement('canvas');last.width=240;last.height=166;last.getContext('2d').drawImage(shot,0,0,240,166);mo.push(last);shot._mo=mo;
+    onShot(s,shot);
+    await sleep(60);fl.classList.add('fade');fl.classList.remove('on');stg.classList.add('open');stg.classList.remove('shut');flyShot(shot);
     if(s<n-1)await sleep(900);
   }
   await sleep(400);
