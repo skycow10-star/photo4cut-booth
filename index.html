@@ -391,8 +391,9 @@ function drawStrip(c,ox,placeholder,imgs){
     c.restore();
   }
   var items=[];
-  if(logoImg){var s=Math.min(240/logoImg.width,110/logoImg.height);items.push({h:logoImg.height*s,draw:function(cy){var w=logoImg.width*s,h=logoImg.height*s;c.drawImage(logoImg,ox+300-w/2,cy-h/2,w,h);}});}
-  if(S.text){items.push({h:simple?40:50,draw:function(cy){c.fillStyle=t.fg;c.font=(simple?'600 36px ':'700 46px ')+FONT;c.textAlign='center';c.textBaseline='middle';c.fillText(S.text,ox+300,cy);}});}
+  if(logoImg){var s=Math.min(460/logoImg.width,(S.text?150:190)/logoImg.height);items.push({h:logoImg.height*s,draw:function(cy){var w=logoImg.width*s,h=logoImg.height*s;c.drawImage(logoImg,ox+300-w/2,cy-h/2,w,h);}});}
+  if(!logoImg&&!S.text){items.push({h:64,draw:function(cy){c.fillStyle=t.fg;c.font='800 56px '+FONT;c.textAlign='center';c.textBaseline='middle';var tw=c.measureText('오늘의 네 컷').width;c.fillText('오늘의 네 컷',ox+300,cy);c.font='700 34px '+FONT;c.globalAlpha=.55;c.fillText('★',ox+300-tw/2-34,cy);c.fillText('★',ox+300+tw/2+34,cy);c.globalAlpha=1;}});}
+  if(S.text){items.push({h:simple?52:58,draw:function(cy){c.fillStyle=t.fg;c.font=(simple?'700 46px ':'800 52px ')+FONT;c.textAlign='center';c.textBaseline='middle';c.fillText(S.text,ox+300,cy);}});}
   if(S.date){items.push({h:simple?28:34,draw:function(cy){c.fillStyle=t.fg;c.globalAlpha=simple?.7:.8;c.font=(simple?'400 24px ':'500 30px ')+FONT;c.textAlign='center';c.textBaseline='middle';c.fillText(dateStr(),ox+300,cy);c.globalAlpha=1;}});}
   if(t.sticker){[[80,1690,20],[520,1690,20],[130,1548,13],[470,1548,13],[300,1768,9]].forEach(function(p){stk(c,t.sticker,ox+p[0],p[1],p[2],t.sc||'#fff');});}
   var gap=simple?14:22,total=items.reduce(function(a,b){return a+b.h},0)+gap*Math.max(0,items.length-1);
