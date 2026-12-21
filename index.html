@@ -217,8 +217,8 @@ html,body{background:#fff;overflow:visible;height:auto}
     <select id="camSel"></select></div>
   <div class="row"><label>카운트다운</label>
     <div class="seg" data-key="count"><button data-v="3">3초</button><button data-v="5">5초</button><button data-v="7">7초</button></div></div>
-  <div class="row"><label>촬영 장수 (이 중 4장을 골라요)</label>
-    <div class="seg" data-key="shots"><button data-v="6">6장</button><button data-v="8">8장</button><button data-v="10">10장</button></div></div>
+  <div class="row"><label>촬영 장수 (4장은 고르지 않고 바로 완성)</label>
+    <div class="seg" data-key="shots"><button data-v="4">4장</button><button data-v="6">6장</button><button data-v="8">8장</button><button data-v="10">10장</button></div></div>
   <div class="row"><label>미리보기 화면</label>
     <div class="seg" data-key="view"><button data-v="full">전체 + 촬영 영역 표시</button><button data-v="crop">촬영 영역만</button></div></div>
   <div class="row"><label>카메라 해상도 (화면이 확대돼 보이면 720p로)</label>
@@ -620,7 +620,7 @@ go.onclick=function(){
   if(beepUnlock)beepUnlock();
   pool=[];picks=[];shots=[null,null,null,null];renderStrip();
   var N=S.shots||6;
-  shoot(N,function(i){return (i+1)+' / '+N+' 컷';},function(i,cv){pool.push(cv);},function(){buildPick();showMode('pick');});
+  shoot(N,function(i){return (i+1)+' / '+N+' 컷';},function(i,cv){pool.push(cv);},function(){if(pool.length<=4){picks=pool.map(function(_,i){return i;});refreshPick();toResult();return;}buildPick();showMode('pick');});
 };
 $('#pickOk').onclick=function(){if(picks.length<4)return;toResult();};
 $('#pickClear').onclick=function(){picks=[];refreshPick();};
