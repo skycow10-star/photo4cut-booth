@@ -73,7 +73,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer;background:none;paddin
 #setStrip{width:104px;height:312px;flex:none;border:1px solid var(--line);border-radius:4px;background:#fff}
 .decoR{flex:1;min-width:0;display:flex;flex-direction:column;gap:12px;justify-content:center}
 .decoR label{display:block;color:var(--mute);font-size:14px;font-weight:600;margin:0 0 8px}
-.decoR .seg button{flex:1;padding:0 8px}
+.decoR .seg button{flex:1;padding:0 8px;word-break:keep-all}
 .row label b{color:var(--fg)}
 .row{padding:14px 0;border-bottom:1px solid var(--soft)}
 .row label{display:block;color:var(--mute);font-size:15px;font-weight:600;margin:0 0 10px}
@@ -207,7 +207,7 @@ html,body{background:#fff;overflow:visible;height:auto}
         <input type="text" id="txt" maxlength="20" placeholder="예) 우리 반 사진관"></div>
       <button class="tog" data-tog="date">날짜 표시</button>
       <div><label>로고 · 행사 패치 (투명 PNG 추천)</label>
-        <div class="seg"><button id="logoBtn">고르기</button><button id="logoDel">지우기</button></div>
+        <div class="seg"><button id="logoFesta">별모래 FESTA</button><button id="logoBtn">다른 사진</button><button id="logoDel">지우기</button></div>
         <input type="file" id="logoFile" accept="image/*" hidden></div>
     </div>
   </div>
@@ -777,14 +777,16 @@ document.querySelectorAll('[data-tog]').forEach(function(b){
   b.onclick=function(){var k=this.dataset.tog;S[k]=!S[k];save();syncUI();renderStrip();if(mode==='result')renderSheet();};
 });
 $('#txt').oninput=function(){S.text=this.value;save();renderStrip();if(mode==='result')renderSheet();};
+function setLogo(img){
+  var s=Math.min(1,600/img.width,300/img.height),c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);
+  c.getContext('2d').drawImage(img,0,0,c.width,c.height);S.logo=c.toDataURL('image/png');save();loadLogo();
+}
+$('#logoFesta').onclick=function(){var img=new Image();img.onload=function(){setLogo(img);toast('별모래 FESTA 로고를 넣었어요');};img.onerror=function(){toast('로고를 불러오지 못했어요. 인터넷을 확인해 주세요');};img.src='img/logo_byeolmorae.png';};
 $('#logoBtn').onclick=function(){$('#logoFile').click();};
 $('#logoFile').onchange=function(){
   var f=this.files[0];if(!f)return;
   var img=new Image(),u=URL.createObjectURL(f);
-  img.onload=function(){
-    var s=Math.min(1,600/img.width,300/img.height),c=document.createElement('canvas');c.width=Math.round(img.width*s);c.height=Math.round(img.height*s);
-    c.getContext('2d').drawImage(img,0,0,c.width,c.height);S.logo=c.toDataURL('image/png');save();loadLogo();URL.revokeObjectURL(u);
-  };img.src=u;this.value='';
+  img.onload=function(){setLogo(img);URL.revokeObjectURL(u);};img.src=u;this.value='';
 };
 $('#logoDel').onclick=function(){S.logo=null;logoImg=null;save();renderStrip();if(mode==='result')renderSheet();};
 $('#btnSet').onclick=function(){$('#settings').style.display='block';renderStrip();};
